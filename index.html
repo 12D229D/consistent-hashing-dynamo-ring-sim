@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consistent Hashing & Dynamo Quorum Simulator</title>
+    <!-- Google Fonts: Outfit, Inter, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header Principal Semántico (Un solo H1) -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="brand-wrapper">
+                    <div class="brand-icon">🪐</div>
+                    <div>
+                        <h1 class="main-title">Consistent Hashing & Dynamo Quorum Ring Simulator</h1>
+                        <p class="subtitle">Shared-Nothing, Leaderless P2P, Merkle Trees & Tunable Quorums (N, R, W)</p>
+                    </div>
+                </div>
+                <div class="header-badges">
+                    <div class="badge badge-version">v1.0.0 Production</div>
+                    <div class="badge badge-quorum" id="headerQuorumBadge">Quórum: N=3, R=2, W=2 (Fuerte)</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Layout de Tres Columnas -->
+        <main class="main-layout">
+            <!-- Columna Izquierda: Parámetros del Anillo y Quórums Tunables -->
+            <aside class="left-sidebar">
+                <!-- Panel 1: Topología del Anillo y Vnodes -->
+                <section class="glass-panel" aria-labelledby="heading-ring-config">
+                    <h2 class="panel-title" id="heading-ring-config"><span>⚙️</span> Topología del Anillo</h2>
+                    
+                    <div class="form-group">
+                        <label for="vnodesSlider">
+                            <span>Nodos Virtuales (vnodes / nodo)</span>
+                            <span class="val-label" id="vnodesVal">3</span>
+                        </label>
+                        <input type="range" id="vnodesSlider" min="1" max="16" value="3" step="1">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="hashAlgoSelect">Algoritmo de Hash</label>
+                        <select id="hashAlgoSelect">
+                            <option value="murmur3" selected>MurmurHash3 (32-bit Ultra Rápido)</option>
+                            <option value="sha256">SHA-256 (Criptográfico Determinista)</option>
+                        </select>
+                    </div>
+
+                    <div class="btn-group-grid">
+                        <button class="btn btn-secondary" id="btnAddNode">➕ Añadir Nodo</button>
+                        <button class="btn btn-danger" id="btnRemoveNode">➖ Retirar Nodo</button>
+                    </div>
+                </section>
+
+                <!-- Panel 2: Quórums Tunables (N, R, W) y CAP / PACELC -->
+                <section class="glass-panel" aria-labelledby="heading-quorum-config">
+                    <h2 class="panel-title" id="heading-quorum-config"><span>⚖️</span> Quórums Tunables (N, R, W)</h2>
+                    
+                    <div class="form-group">
+                        <label for="sliderN">
+                            <span>Factor de Replicación (N)</span>
+                            <span class="val-label" id="valN">3</span>
+                        </label>
+                        <input type="range" id="sliderN" min="1" max="6" value="3">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sliderR">
+                            <span>Quórum de Lectura (R)</span>
+                            <span class="val-label" id="valR">2</span>
+                        </label>
+                        <input type="range" id="sliderR" min="1" max="6" value="2">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sliderW">
+                            <span>Quórum de Escritura (W)</span>
+                            <span class="val-label" id="valW">2</span>
+                        </label>
+                        <input type="range" id="sliderW" min="1" max="6" value="2">
+                    </div>
+
+                    <!-- Cuadro Teorema CAP / PACELC -->
+                    <div class="cap-box" id="capBox">
+                        <div class="cap-badge" id="capBadge" style="background: hsla(155, 75%, 45%, 0.2); color: var(--accent-emerald);">
+                            Strong Consistency (R + W > N)
+                        </div>
+                        <p class="cap-desc" id="capDesc">
+                            Garantía estricta de lectura de la última escritura. Se solapan las réplicas lectoras y escritoras.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="checkSloppyQuorum" checked> Habilitar Sloppy Quorum & Hinted Handoff
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="checkReadRepair" checked> Activar Read Repair en lecturas
+                        </label>
+                    </div>
+                </section>
+
+                <!-- Panel 3: Inyección de Fallas (Crash / Recover) -->
+                <section class="glass-panel" aria-labelledby="heading-fault-injection">
+                    <h2 class="panel-title" id="heading-fault-injection"><span>⚡</span> Inyección de Fallos</h2>
+                    <div class="form-group">
+                        <label for="selectTargetNode">Seleccionar Nodo</label>
+                        <select id="selectTargetNode"></select>
+                    </div>
+                    <div class="btn-group-grid">
+                        <button class="btn btn-danger" id="btnCrashNode">Desconectar (Crash)</button>
+                        <button class="btn btn-emerald" id="btnRecoverNode">Recuperar (Recover)</button>
+                    </div>
+                </section>
+            </aside>
+
+            <!-- Columna Central: Visualización Interactiva del Anillo y Balanceo -->
+            <section class="center-content">
+                <!-- Anillo de Hash en Canvas -->
+                <div class="glass-panel" style="padding: 1rem;">
+                    <div class="canvas-wrapper">
+                        <canvas id="ringCanvas" width="800" height="800"></canvas>
+                        
+                        <div class="canvas-legend" id="canvasLegend">
+                            <div class="legend-item"><span class="legend-dot" style="background: var(--accent-blue)"></span> Anillo [0, 2^32 - 1]</div>
+                            <div class="legend-item"><span class="legend-dot" style="background: var(--accent-amber)"></span> Clave Mapeada</div>
+                        </div>
+
+                        <div class="canvas-overlay-info" id="canvasInfo">
+                            Puntero: 0x00000000 (Token 0)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel de Métricas de Distribución & Shards -->
+                <section class="glass-panel" aria-labelledby="heading-metrics">
+                    <h2 class="panel-title" id="heading-metrics"><span>📊</span> Dispersión y Balanceo de Carga</h2>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 1rem;">
+                        <div>Desviación Estándar de Espacio: <strong id="metricStdDev" style="color: var(--accent-cyan)">0.00%</strong></div>
+                        <div>Índice de Balanceo: <strong id="metricScore" style="color: var(--accent-emerald)">100%</strong></div>
+                    </div>
+                    <div id="balanceBarsContainer"></div>
+                </section>
+
+                <!-- Grid de Estado de Nodos Físicos -->
+                <section class="glass-panel" aria-labelledby="heading-nodes-grid">
+                    <h2 class="panel-title" id="heading-nodes-grid"><span>🖥️</span> Nodos Físicos Activos</h2>
+                    <div class="nodes-grid" id="nodesGridContainer"></div>
+                </section>
+            </section>
+
+            <!-- Columna Derecha: Operaciones PUT/GET, Merkle Tree y Gossip Terminal -->
+            <aside class="right-sidebar">
+                <!-- Panel Operaciones PUT / GET -->
+                <section class="glass-panel" aria-labelledby="heading-operations">
+                    <h2 class="panel-title" id="heading-operations"><span>📥</span> Operaciones Clave-Valor</h2>
+                    <div class="form-group">
+                        <label for="inputKey">Clave (Key)</label>
+                        <input type="text" id="inputKey" placeholder="ej. user:1001, session_token" value="user:alex">
+                    </div>
+                    <div class="form-group">
+                        <label for="inputValue">Valor (Payload)</label>
+                        <input type="text" id="inputValue" placeholder="ej. {'role': 'admin'}" value="{'name': 'Alex', 'tier': 'pro'}">
+                    </div>
+                    <div class="btn-group-grid">
+                        <button class="btn btn-primary" id="btnPut">Escribir (PUT)</button>
+                        <button class="btn btn-secondary" id="btnGet">Consultar (GET)</button>
+                    </div>
+                    <button class="btn btn-secondary btn-block" id="btnInsertSample" style="margin-top: 0.5rem;">Cargar 10 Claves de Prueba</button>
+                    
+                    <div id="opResultBox" style="margin-top: 0.85rem; font-family: var(--font-mono); font-size: 0.75rem; background: var(--bg-surface); padding: 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); display: none;"></div>
+                </section>
+
+                <!-- Panel Árbol de Merkle (Anti-Entropía) -->
+                <section class="glass-panel" aria-labelledby="heading-merkle">
+                    <h2 class="panel-title" id="heading-merkle"><span>🌳</span> Árbol de Merkle (Anti-Entropía)</h2>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                        Compara réplicas para detectar inconsistencias en O(log N) sin transferir el dataset completo.
+                    </p>
+                    <div class="input-row" style="margin-bottom: 0.5rem;">
+                        <select id="selectMerkleNodeA" style="font-size: 0.75rem;"></select>
+                        <select id="selectMerkleNodeB" style="font-size: 0.75rem;"></select>
+                        <button class="btn btn-secondary" id="btnCompareMerkle" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">Comparar</button>
+                    </div>
+                    <div class="merkle-tree-container" id="merkleContainer">
+                        <div style="color: var(--text-muted); text-align: center; padding: 1rem;">
+                            Haz clic en "Comparar" para sincronizar ramas Merkle.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Terminal Gossip Membership & Fallas -->
+                <section class="glass-panel" aria-labelledby="heading-gossip">
+                    <h2 class="panel-title" id="heading-gossip"><span>📡</span> Protocolo Gossip & Phi Accrual</h2>
+                    <div class="terminal-window" id="gossipTerminal"></div>
+                </section>
+            </aside>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p><strong>Consistent Hashing & Dynamo Ring Simulator</strong> | Implementación de Arquitectura Distribuida Leaderless según Dynamo Paper (Amazon 2007) | v1.0.0</p>
+        </footer>
+    </div>
+
+    <!-- Script de Inicialización y Controlador Principal -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
